@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block contenido %}
+<div class="card" style="max-width:450px;margin:40px auto">
+    <h2>Crear cuenta en UMBook</h2>
+    <form method="POST">
+        <label>Nombre</label>
+        <input name="nombre" required>
+        <label>Apellido</label>
+        <input name="apellido" required>
+        <label>Email</label>
+        <input name="email" type="email" required>
+        <label>Nombre de usuario</label>
+        <input name="usuario" required>
+        <label>Contraseña (mín. 1 mayúscula y 1 número)</label>
+        <input name="contraseña" type="password" required>
+        <button class="btn" type="submit">Registrarse</button>
+    </form>
+    <p style="margin-top:10px">¿Ya tenés cuenta? <a href="/login">Iniciá sesión</a></p>
+</div>
+{% endblock %}
