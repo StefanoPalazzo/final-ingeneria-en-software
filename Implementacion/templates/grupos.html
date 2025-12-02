@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block contenido %}
+<div class="row">
+    <div class="col" style="max-width:300px">
+        <div class="card">
+            <h2>Crear grupo</h2>
+            <form method="POST" action="/grupos/crear">
+                <label>Nombre del grupo</label>
+                <input name="nombre" required>
+                <button class="btn" type="submit">Crear</button>
+            </form>
+        </div>
+    </div>
+    <div class="col">
+        <div class="card">
+            <h2>Mis grupos</h2>
+            {% for g in grupos %}
+            <p><strong>{{ g.nombre }}</strong> — Permiso: {{ g.permiso_visual }}</p>
+            {% else %}
+            <p>No pertenecés a ningún grupo aún.</p>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}
