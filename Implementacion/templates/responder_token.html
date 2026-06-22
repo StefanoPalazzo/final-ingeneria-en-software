@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block contenido %}
+<div class="card" style="max-width:420px;margin:60px auto;text-align:center">
+    <h2>Solicitud de amistad</h2>
+    <p style="margin:16px 0">¿Qué querés hacer con esta solicitud?</p>
+    <form method="POST" style="display:flex;gap:12px;justify-content:center">
+        <button class="btn btn-success" name="accion" value="aceptar">Aceptar</button>
+        <button class="btn btn-danger" name="accion" value="rechazar">Rechazar</button>
+    </form>
+</div>
+{% endblock %}
