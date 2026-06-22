@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block contenido %}
+<div class="row">
+    <div class="col" style="max-width:300px">
+        <div class="card">
+            <h2>Crear álbum</h2>
+            <form method="POST" action="/albumes/crear">
+                <label>Nombre</label>
+                <input name="nombre" required>
+                <label>Permiso visual</label>
+                <select name="permiso_visual">
+                    <option value="publico">Público</option>
+                    <option value="privado">Privado</option>
+                </select>
+                <label>Permiso comentarios</label>
+                <select name="permiso_comentario">
+                    <option value="publico">Público</option>
+                    <option value="privado">Privado</option>
+                </select>
+                <button class="btn" type="submit">Crear</button>
+            </form>
+        </div>
+    </div>
+    <div class="col">
+        {% for a in albumes %}
+        <div class="card">
+            <h2>{{ a.nombre }}</h2>
+            <p>Visual: {{ a.permiso_visual }} | Comentarios: {{ a.permiso_comentario }}</p>
+            <form method="POST" action="/albumes/{{ a.id }}/foto" style="display:flex;gap:8px;margin-top:8px">
+                <input name="url" placeholder="URL de la foto" style="flex:1">
+                <button class="btn" type="submit">Agregar foto</button>
+            </form>
+        </div>
+        {% else %}
+        <div class="card"><p>No tenés álbumes todavía.</p></div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

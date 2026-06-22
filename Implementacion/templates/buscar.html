@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block contenido %}
+<div class="card">
+    <h2>Buscar usuarios</h2>
+    <form method="GET">
+        <input name="q" value="{{ q }}" placeholder="Nombre o apellido...">
+        <button class="btn" type="submit">Buscar</button>
+    </form>
+</div>
+
+{% if resultados %}
+<div class="card">
+    {% for r in resultados %}
+    {% if r.id != session.usuario_id %}
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <span><strong>{{ r.nombre }} {{ r.apellido }}</strong> (@{{ r.usuario }})</span>
+        <form method="POST" action="/solicitud/enviar/{{ r.id }}">
+            <button class="btn" type="submit">Enviar solicitud</button>
+        </form>
+    </div>
+    {% endif %}
+    {% endfor %}
+</div>
+{% elif q %}
+<div class="card"><p>No se encontraron usuarios.</p></div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block contenido %}
+<div class="row">
+    <div class="col" style="max-width:320px">
+        <div class="card">
+            <h2>Hola, {{ user.nombre }}</h2>
+            <p>@{{ user.usuario }}</p>
+        </div>
+
+        {% if solicitudes %}
+        <div class="card">
+            <h2>Solicitudes pendientes</h2>
+            {% for s in solicitudes %}
+            <p><strong>{{ s.nombre }} {{ s.apellido }}</strong> (@{{ s.usuario }})</p>
+            <form method="POST" action="/solicitud/responder/{{ s.id }}" style="display:flex;gap:8px">
+                <button class="btn btn-success" name="accion" value="aceptar">Aceptar</button>
+                <button class="btn btn-danger" name="accion" value="rechazar">Rechazar</button>
+            </form>
+            <hr style="margin:8px 0">
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <div class="card">
+            <h2>Amigos ({{ amigos|length }})</h2>
+            {% for a in amigos %}
+            <p>{{ a.nombre }} {{ a.apellido }}</p>
+            {% else %}
+            <p>Aún no tenés amigos. <a href="/buscar">Buscá usuarios</a>.</p>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="col">
+        <div class="card">
+            <form method="POST" action="/publicar">
+                <textarea name="contenido" rows="3" placeholder="¿Qué estás pensando?"></textarea>
+                <button class="btn" type="submit">Publicar</button>
+            </form>
+        </div>
+
+        {% for p in publicaciones %}
+        <div class="card">
+            <strong>{{ p.nombre }}</strong> <small>@{{ p.usuario }} — {{ p.fecha }}</small>
+            <p style="margin-top:8px">{{ p.contenido }}</p>
+        </div>
+        {% else %}
+        <div class="card"><p>No hay publicaciones todavía.</p></div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}
