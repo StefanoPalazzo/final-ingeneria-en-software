@@ -1,131 +1,81 @@
 # UMBook — Red Social
 
-Proyecto final de Ingeniería en Software — Grupo 2.  
-Aplicación web de red social desarrollada con metodología **Proceso Unificado (RUP)**.
+Proyecto final de Ingeniería de Software desarrollado con Flask, Jinja y SQLite siguiendo una arquitectura MVC en capas.
 
----
+## Funcionalidades
 
-## Descripción
+- Registro e inicio de sesión con contraseñas seguras y sesión de 30 minutos.
+- Búsqueda de usuarios, solicitudes por interfaz o enlace de email y gestión de amistades.
+- Muros propios y de amigos con comentarios editables y permisos por grupos.
+- Perfil, privacidad, fecha de cumpleaños y recordatorios automáticos.
+- Álbumes con permisos por grupos, carga JPG/PNG de hasta 20 MB y comentarios editables.
+- Grupos de hasta 255 amigos con administración de miembros y permisos.
+- Notificaciones persistentes, sugerencias por amigos en común y emails diarios de cumpleaños.
+- Moderación administrativa de usuarios y comentarios.
 
-UMBook es una red social que permite a los usuarios registrarse, conectarse con amigos, crear álbumes de fotos y administrar grupos. El sistema implementa tres patrones de diseño clásicos:
+## Arquitectura y patrones
 
-| Patrón | Clase |
+| Capa | Componentes |
 |---|---|
-| Singleton | `Administrador` |
-| Factory | `NotificacionFactory` |
-| Observer | `Observable` / `Observador` / `Muro` |
-| Strategy | `Permiso` / `PermisoPublico` / `PermisoPrivado` |
+| Presentación | Templates Jinja y CSS responsive |
+| Controladores | `ControladorRegistro`, `ControladorAmistad`, `ControladorGrupos`, `ControladorAlbum` |
+| Servicios | `ServicioUsuarios`, `ServicioAmistades`, `ServicioGrupos`, `ServicioAlbum` |
+| Dominio | `Usuario`, `Grupo`, `Album`, `Muro`, `Foto`, `Comentario`, `Notificacion`, `SolicitudAmistad` |
+| Persistencia | `BaseDeDatos` sobre SQLite |
 
----
+Patrones del diseño: Singleton (`Administrador`), Factory (`NotificacionFactory`), Observer (`Observable`/`Observador`/`Muro`), Strategy (`Permiso`) y transiciones de estado en `SolicitudAmistad`.
 
-## Arquitectura
+El relevamiento normalizado está en [Requerimientos/Relevamiento Inicial UMBook.md](Requerimientos/Relevamiento%20Inicial%20UMBook.md).
 
-El proyecto sigue el patrón **MVC** en capas:
+La matriz entre diagramas y código, junto con las incoherencias detectadas, está en [docs/AUDITORIA_DIAGRAMAS.md](docs/AUDITORIA_DIAGRAMAS.md).
 
-```
-Presentación  →  Templates HTML (Jinja2)
-Controladores →  ControladorRegistro, ControladorAmistad, ControladorGrupos, ControladorAlbum
-Servicios     →  ServicioUsuarios, ServicioAmistades, ServicioGrupos, ServicioAlbum
-Modelos       →  Usuario, Grupo, Album, Muro, Foto, Comentario, Notificacion, SolicitudAmistad
-Base de datos →  BaseDeDatos (SQLite)
-```
-
----
-
-## Estructura del proyecto
-
-```
-├── Analisis/                  Diagramas de paquetes y colaboración
-├── Diseño/                    Diagramas de clases, secuencia, estados y despliegue
-├── Requerimientos/            Casos de uso, interfaces e interfaces de usuario
-├── Prueba/                    Plan, procedimientos y casos de prueba
-└── Implementacion/
-    ├── modelos/               Clases del dominio
-    │   ├── usuario.py
-    │   ├── administrador.py   Singleton
-    │   ├── perfil.py
-    │   ├── grupo.py
-    │   ├── album.py
-    │   ├── muro.py
-    │   ├── foto.py
-    │   ├── comentario.py
-    │   ├── notificacion.py    Factory
-    │   ├── solicitud_amistad.py
-    │   ├── observable.py      Observer
-    │   └── permiso.py         Strategy
-    ├── servicios/             Lógica de negocio
-    │   ├── servicio_usuarios.py
-    │   ├── servicio_amistades.py
-    │   ├── servicio_grupos.py
-    │   └── servicio_album.py
-    ├── controladores/         Rutas Flask (Blueprints)
-    │   ├── controlador_registro.py
-    │   ├── controlador_amistad.py
-    │   ├── controlador_grupos.py
-    │   └── controlador_album.py
-    ├── templates/             Vistas HTML
-    ├── base_de_datos.py       Wrapper SQLite
-    ├── email_service.py       Servicio de email
-    ├── app.py                 Aplicación Flask
-    ├── run.py                 Punto de entrada
-    └── requirements.txt
-```
-
----
-
-## Casos de uso implementados
-
-1. **Registrar usuario** — con validación de campos y contraseña (mín. 1 mayúscula + 1 número)
-2. **Iniciar sesión** — autenticación con usuario y contraseña
-3. **Buscar usuario** — por nombre o apellido
-4. **Enviar solicitud de amistad** — con notificación por email
-5. **Aceptar / Rechazar solicitud** — gestión de solicitudes pendientes
-6. **Publicar en el muro** — publicaciones visibles para amigos
-7. **Crear álbum de fotos** — con permisos público/privado
-8. **Agregar fotos** — a un álbum existente
-9. **Crear grupo** — y agregar amigos como miembros
-
----
-
-## Instalación y ejecución
-
-### Requisitos
-- Python 3.11 o superior
-
-### Pasos
+## Ejecución
 
 ```bash
-# 1. Clonar el repositorio
-git clone git@github.com:emilianomassolin/final-ingeneria-en-software.git
-cd final-ingeneria-en-software/Implementacion
-
-# 2. Crear entorno virtual
+cd Implementacion
 python3 -m venv venv
-source venv/bin/activate        # Linux / Mac
-venv\Scripts\activate           # Windows
-
-# 3. Instalar dependencias
+source venv/bin/activate
 pip install -r requirements.txt
-
-# 4. Ejecutar la aplicación
 python run.py
 ```
 
-Abrí el navegador en **http://localhost:5000**
+Abrir [http://localhost:5000](http://localhost:5000).
 
-> La base de datos `umbook.db` se crea automáticamente en el primer arranque.
+La base `Implementacion/umbook.db` se crea y migra automáticamente. Para promover un usuario existente:
 
----
+```bash
+cd Implementacion
+flask --app app hacer-admin nombre_de_usuario
+```
 
-## Tecnologías
+En producción se debe definir `UMBOOK_SECRET_KEY`.
 
-- **Python 3** — lenguaje principal
-- **Flask** — framework web
-- **SQLite** — base de datos
-- **Jinja2** — motor de templates HTML
+El envío real de email se activa con `UMBOOK_SMTP_HOST`, `UMBOOK_SMTP_PORT`,
+`UMBOOK_SMTP_USER`, `UMBOOK_SMTP_PASSWORD`, `UMBOOK_SMTP_FROM` y
+`UMBOOK_BASE_URL`. Sin esa configuración, el servicio usa un modo simulado y
+muestra el mensaje en la consola para facilitar la demostración académica.
 
----
+El proceso diario de cumpleaños puede programarse con cron o el scheduler del
+servidor ejecutando:
 
-## Equipo
+```bash
+cd Implementacion
+flask --app app avisar-cumpleanos
+```
 
-Grupo 2 — Ingeniería en Software
+El comando es idempotente: registra cada resumen por usuario y fecha para evitar
+envíos duplicados.
+
+## Pruebas
+
+```bash
+cd Implementacion
+python -m unittest discover -s tests -v
+
+# Cobertura de la capa de servicios (mínimo exigido: 80%)
+cd ..
+coverage run -m unittest discover -s Implementacion/tests
+coverage report
+```
+
+Las pruebas automatizadas cubren autenticación, autorización de solicitudes, persistencia del token de email, álbumes, moderación, grupos y cumpleaños.
