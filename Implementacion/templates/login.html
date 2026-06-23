@@ -1,14 +1,6 @@
 {% extends "base.html" %}
-{% block contenido %}
-<div class="card" style="max-width:400px;margin:40px auto">
-    <h2>Iniciar sesión</h2>
-    <form method="POST">
-        <label>Nombre de usuario</label>
-        <input name="usuario" required>
-        <label>Contraseña</label>
-        <input name="contraseña" type="password" required>
-        <button class="btn" type="submit">Ingresar</button>
-    </form>
-    <p style="margin-top:10px">¿No tenés cuenta? <a href="/registro">Registrate</a></p>
-</div>
-{% endblock %}
+{% block titulo %}Iniciar sesión · UMBook{% endblock %}
+{% block pagina %}<main class="auth-page"><section class="panel auth-panel"><h1>Iniciar sesión</h1><p class="intro">Volvé a conectarte con tus amigos.</p><form method="post">
+<div class="field"><label for="usuario">Nombre de usuario</label><input id="usuario" name="usuario" autocomplete="username" required autofocus placeholder="Ingresá tu nombre de usuario"></div>
+<div class="field"><label for="contraseña">Contraseña</label><input id="contraseña" name="contraseña" type="password" autocomplete="current-password" required placeholder="Ingresá tu contraseña"></div>
+<button class="button full" type="submit">Ingresar</button></form><p class="auth-switch">¿No tenés cuenta? <a href="{{ url_for('registro.registro') }}">Registrate en UMBook</a></p></section></main>{% endblock %}

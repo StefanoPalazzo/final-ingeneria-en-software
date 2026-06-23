@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block titulo %}Editar perfil · UMBook{% endblock %}
+{% block contenido %}
+<div class="page-heading"><div><h1>Editar perfil</h1><p class="muted">Actualizá tu información, cumpleaños y permisos del muro.</p></div></div>
+<div class="profile-layout">
+  <section class="panel">
+    <div class="panel-header"><h2>Información personal</h2></div>
+    <div class="panel-body">
+      <form method="post">
+        <div class="inline mobile-stack"><div class="field" style="flex:1"><label>Nombre</label><input name="nombre" value="{{ user.nombre }}" required></div><div class="field" style="flex:1"><label>Apellido</label><input name="apellido" value="{{ user.apellido }}" required></div></div>
+        <div class="field"><label>Email</label><input name="email" type="email" value="{{ user.email }}" required></div>
+        <div class="field"><label>Descripción</label><textarea name="descripcion" maxlength="240" rows="4">{{ user.descripcion }}</textarea></div>
+        <div class="field"><label>Privacidad del perfil</label><select name="privacidad_perfil"><option value="publico" {{ 'selected' if user.privacidad_perfil == 'publico' }}>Público</option><option value="privado" {{ 'selected' if user.privacidad_perfil == 'privado' }}>Sólo amigos</option></select></div>
+        <input type="hidden" name="fecha_nacimiento" value="{{ user.fecha_nacimiento or '' }}">
+        <button class="button" type="submit">Guardar perfil</button>
+      </form>
+    </div>
+  </section>
+  <aside class="stack">
+    <section class="panel">
+      <div class="panel-header"><h2>Próximos cumpleaños</h2></div>
+      <div class="panel-body"><p class="muted small">Elegí con cuántos días de anticipación querés ver cumpleaños de tus amigos en Inicio.</p><form method="post" action="{{ url_for('registro.configurarCumple') }}"><div class="field"><label>Tu fecha de nacimiento</label><input name="fecha_nacimiento" type="date" value="{{ user.fecha_nacimiento or '' }}" required></div><div class="field"><label>Días de anticipación</label><input name="dias_recordatorio_cumple" type="number" min="0" max="30" value="{{ user.dias_recordatorio_cumple }}" required></div><button class="button full" type="submit">Guardar configuración</button></form></div>
+    </section>
+    <section class="panel">
+      <div class="panel-header"><h2>Permisos del muro</h2></div>
+      <div class="panel-body">
+        <p class="muted small">Definí qué amigos pueden dejar comentarios en tu muro.</p>
+        <form method="post" action="{{ url_for('registro.definirPermisosMuro') }}">
+          <div class="field"><label>Quién puede comentar</label><select name="permiso"><option value="publico" {{ 'selected' if muro.permiso == 'publico' }}>Todos mis amigos</option><option value="grupos" {{ 'selected' if muro.permiso == 'grupos' }}>Grupos seleccionados</option><option value="privado" {{ 'selected' if muro.permiso == 'privado' }}>Sólo yo</option></select></div>
+          <div class="field"><label>Grupos autorizados</label><div class="checkbox-list">{% for grupo in grupos %}<label class="checkbox-row"><input type="checkbox" name="grupos" value="{{ grupo.id }}" {{ 'checked' if grupo.id in muro.grupos_seleccionados }}>{{ grupo.nombre }}</label>{% else %}<p class="muted small">Creá un grupo para usar permisos específicos.</p>{% endfor %}</div></div>
+          <button class="button full" type="submit">Guardar permisos</button>
+        </form>
+      </div>
+    </section>
+  </aside>
+</div>
+{% endblock %}

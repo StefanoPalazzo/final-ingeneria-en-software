@@ -1,52 +1,20 @@
 {% extends "base.html" %}
-{% block contenido %}
-<div class="row">
-    <div class="col" style="max-width:320px">
-        <div class="card">
-            <h2>Hola, {{ user.nombre }}</h2>
-            <p>@{{ user.usuario }}</p>
-        </div>
-
-        {% if solicitudes %}
-        <div class="card">
-            <h2>Solicitudes pendientes</h2>
-            {% for s in solicitudes %}
-            <p><strong>{{ s.nombre }} {{ s.apellido }}</strong> (@{{ s.usuario }})</p>
-            <form method="POST" action="/solicitud/responder/{{ s.id }}" style="display:flex;gap:8px">
-                <button class="btn btn-success" name="accion" value="aceptar">Aceptar</button>
-                <button class="btn btn-danger" name="accion" value="rechazar">Rechazar</button>
-            </form>
-            <hr style="margin:8px 0">
-            {% endfor %}
-        </div>
-        {% endif %}
-
-        <div class="card">
-            <h2>Amigos ({{ amigos|length }})</h2>
-            {% for a in amigos %}
-            <p>{{ a.nombre }} {{ a.apellido }}</p>
-            {% else %}
-            <p>Aún no tenés amigos. <a href="/buscar">Buscá usuarios</a>.</p>
-            {% endfor %}
-        </div>
-    </div>
-
-    <div class="col">
-        <div class="card">
-            <form method="POST" action="/publicar">
-                <textarea name="contenido" rows="3" placeholder="¿Qué estás pensando?"></textarea>
-                <button class="btn" type="submit">Publicar</button>
-            </form>
-        </div>
-
-        {% for p in publicaciones %}
-        <div class="card">
-            <strong>{{ p.nombre }}</strong> <small>@{{ p.usuario }} — {{ p.fecha }}</small>
-            <p style="margin-top:8px">{{ p.contenido }}</p>
-        </div>
-        {% else %}
-        <div class="card"><p>No hay publicaciones todavía.</p></div>
-        {% endfor %}
-    </div>
-</div>
-{% endblock %}
+{% block titulo %}Inicio · UMBook{% endblock %}
+{% block contenido %}<div class="home-grid">
+<aside class="panel">
+  <div class="profile-card"><div class="avatar">{{ user.nombre[0] }}{{ user.apellido[0] }}</div><div><h2>{{ user.nombre }} {{ user.apellido }}</h2><p class="muted">@{{ user.usuario }}</p>{% if user.descripcion %}<p class="profile-description">{{ user.descripcion }}</p>{% endif %}</div><a class="button secondary full" href="{{ url_for('registro.actualizarPerfil') }}">Editar perfil</a></div>
+  <div class="side-section"><div class="section-heading"><h3>Amigos ({{ amigos|length }})</h3><a class="small" href="{{ url_for('amistad.buscar') }}">Buscar</a></div>{% for amigo in amigos[:6] %}<a class="person-row person-link" href="{{ url_for('registro.verPerfil', usuario_id=amigo.id) }}"><span class="avatar small">{{ amigo.nombre[0] }}{{ amigo.apellido[0] }}</span><div class="person-info"><strong>{{ amigo.nombre }} {{ amigo.apellido }}</strong><span class="muted small">@{{ amigo.usuario }}</span></div></a>{% else %}<p class="muted small">Todavía no tenés amigos. <a href="{{ url_for('amistad.buscar') }}">Buscá usuarios</a>.</p>{% endfor %}</div>
+  {% if session.es_admin %}<div class="side-section"><a href="{{ url_for('admin.panelAdministrador') }}">Panel de administración</a></div>{% endif %}
+</aside>
+<main>
+  {% if solicitudes %}<section class="panel" style="padding:14px 18px;margin-bottom:16px"><div class="section-heading"><h3>Tenés {{ solicitudes|length }} solicitud{{ 'es' if solicitudes|length != 1 }} pendiente{{ 's' if solicitudes|length != 1 }}</h3></div><div class="stack">{% for solicitud in solicitudes %}<div class="person-row"><span class="avatar small">{{ solicitud.nombre[0] }}{{ solicitud.apellido[0] }}</span><div class="person-info"><strong>{{ solicitud.nombre }} {{ solicitud.apellido }}</strong><span class="muted small">@{{ solicitud.usuario }}</span></div><form class="inline" method="post" action="{{ url_for('amistad.responderSolicitud', solicitud_id=solicitud.id) }}"><button class="button compact" name="accion" value="aceptar">Aceptar</button><button class="button secondary compact" name="accion" value="rechazar">Rechazar</button></form></div>{% endfor %}</div></section>{% endif %}
+  <section class="panel composer"><h2>¿Qué estás pensando, {{ user.nombre }}?</h2><form method="post" action="{{ url_for('registro.publicar') }}"><label class="sr-only" for="contenido">Contenido de la publicación</label><textarea id="contenido" name="contenido" maxlength="1000" placeholder="Compartí algo con tu red..." required></textarea><div class="composer-footer"><button class="button" type="submit">Publicar</button></div></form></section>
+  <div class="feed-title"><h2>Actividad reciente</h2></div>
+  {% for publicacion in publicaciones %}<article class="panel post"><header class="post-head"><span class="avatar small">{{ publicacion.nombre[0] }}{{ publicacion.apellido[0] }}</span><div style="flex:1"><strong>{{ publicacion.nombre }} {{ publicacion.apellido }}</strong><div class="muted small">@{{ publicacion.usuario }} · {{ publicacion.fecha }}</div></div>{% if not publicacion.eliminado and (publicacion.autor_id == session.usuario_id or publicacion.muro_usuario_id == session.usuario_id) %}<form method="post" action="{{ url_for('registro.eliminarComentarioMuro', publicacion_id=publicacion.id) }}" data-confirm="¿Eliminar este comentario?"><button class="button ghost compact">Eliminar</button></form>{% endif %}</header>{% if publicacion.eliminado %}<p class="removed-comment">Comentario eliminado: {{ publicacion.motivo_eliminacion }}</p>{% else %}<p class="post-content">{{ publicacion.contenido }}</p>{% if publicacion.autor_id == session.usuario_id %}<details class="edit-details"><summary>Modificar comentario</summary><form class="inline" method="post" action="{{ url_for('registro.modificarComentarioMuro', publicacion_id=publicacion.id) }}"><input name="contenido" value="{{ publicacion.contenido }}" maxlength="1000" required><button class="button compact">Guardar</button></form></details>{% endif %}{% endif %}</article>{% else %}<div class="panel empty"><h3>Tu muro está listo</h3><p>Publicá algo o agregá amigos para ver su actividad.</p></div>{% endfor %}
+</main>
+<aside class="stack">
+  <section class="panel"><div class="panel-header"><h2>Solicitudes de amistad</h2><a class="small" href="{{ url_for('amistad.buscar') }}">Buscar personas</a></div><div class="panel-body">{% for solicitud in solicitudes[:3] %}<div class="person-row"><span class="avatar small">{{ solicitud.nombre[0] }}{{ solicitud.apellido[0] }}</span><div class="person-info"><strong>{{ solicitud.nombre }} {{ solicitud.apellido }}</strong><span class="muted small">@{{ solicitud.usuario }}</span><form class="request-actions" method="post" action="{{ url_for('amistad.responderSolicitud', solicitud_id=solicitud.id) }}"><button class="button compact" name="accion" value="aceptar">Aceptar</button><button class="button secondary compact" name="accion" value="rechazar">Rechazar</button></form></div></div>{% else %}<p class="muted small">No hay solicitudes pendientes.</p>{% endfor %}</div></section>
+  <section class="panel"><div class="panel-header"><h2>Notificaciones{% if no_leidas %} ({{ no_leidas }}){% endif %}</h2><a class="small" href="{{ url_for('registro.listarNotificaciones') }}">Ver todas</a></div><div class="panel-body">{% for n in notificaciones[:4] %}<div class="notification {{ 'read' if n.leida }}"><span class="notification-dot"></span><div><p>{{ n.mensaje }}</p><span class="muted small">{{ n.fecha }}</span></div></div>{% else %}<p class="muted small">No hay notificaciones.</p>{% endfor %}</div></section>
+  <section class="panel"><div class="panel-header"><h2>Cumpleaños</h2><a class="small" href="{{ url_for('registro.actualizarPerfil') }}">Configurar</a></div><div class="panel-body">{% for cumple in cumpleanos %}<div class="person-row"><span class="avatar small">{{ cumple.nombre[0] }}{{ cumple.apellido[0] }}</span><div class="person-info"><strong>{{ cumple.nombre }} {{ cumple.apellido }}</strong><span class="muted small">{{ 'Hoy' if cumple.dias == 0 else 'En ' ~ cumple.dias ~ ' día(s)' }}</span></div></div>{% else %}<p class="muted small">No hay cumpleaños dentro del rango configurado.</p>{% endfor %}</div></section>
+  {% if sugerencias %}<section class="panel"><div class="panel-header"><h2>Personas que quizá conozcas</h2></div><div class="panel-body">{% for sugerencia in sugerencias %}<div class="person-row"><span class="avatar small">{{ sugerencia.nombre[0] }}{{ sugerencia.apellido[0] }}</span><div class="person-info"><a href="{{ url_for('registro.verPerfil', usuario_id=sugerencia.id) }}"><strong>{{ sugerencia.nombre }} {{ sugerencia.apellido }}</strong></a><span class="muted small">{{ sugerencia.amigos_en_comun }} amigos en común</span></div><form method="post" action="{{ url_for('amistad.enviarSolicitud', destinatario_id=sugerencia.id) }}"><button class="button compact">Invitar</button></form></div>{% endfor %}</div></section>{% endif %}
+</aside></div>{% endblock %}

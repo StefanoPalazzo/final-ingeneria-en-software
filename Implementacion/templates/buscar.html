@@ -1,27 +1,4 @@
-{% extends "base.html" %}
-{% block contenido %}
-<div class="card">
-    <h2>Buscar usuarios</h2>
-    <form method="GET">
-        <input name="q" value="{{ q }}" placeholder="Nombre o apellido...">
-        <button class="btn" type="submit">Buscar</button>
-    </form>
-</div>
-
-{% if resultados %}
-<div class="card">
-    {% for r in resultados %}
-    {% if r.id != session.usuario_id %}
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-        <span><strong>{{ r.nombre }} {{ r.apellido }}</strong> (@{{ r.usuario }})</span>
-        <form method="POST" action="/solicitud/enviar/{{ r.id }}">
-            <button class="btn" type="submit">Enviar solicitud</button>
-        </form>
-    </div>
-    {% endif %}
-    {% endfor %}
-</div>
-{% elif q %}
-<div class="card"><p>No se encontraron usuarios.</p></div>
-{% endif %}
-{% endblock %}
+{% extends "base.html" %}{% block titulo %}Buscar usuarios · UMBook{% endblock %}{% block contenido %}
+<div class="page-heading"><div><h1>Buscar usuarios</h1><p class="muted">Encontrá personas por nombre, apellido o usuario.</p></div></div>
+<section class="panel"><div class="panel-body"><form class="inline mobile-stack" method="get"><div style="flex:1"><label class="sr-only" for="q">Nombre, apellido o usuario</label><input id="q" name="q" value="{{ q }}" placeholder="Nombre, apellido o @usuario" autofocus></div><button class="button" type="submit">Buscar</button></form></div>
+{% if resultados %}<div class="album-list">{% for r in resultados %}<div class="person-row" style="padding:14px 20px;border-top:1px solid var(--border)"><span class="avatar">{{ r.nombre[0] }}{{ r.apellido[0] }}</span><div class="person-info"><a href="{{ url_for('registro.verPerfil', usuario_id=r.id) }}"><strong>{{ r.nombre }} {{ r.apellido }}</strong></a><span class="muted">@{{ r.usuario }} · Perfil {{ r.privacidad_perfil }}</span></div><a class="button secondary" href="{{ url_for('registro.verPerfil', usuario_id=r.id) }}">Ver perfil</a>{% if r.es_amigo %}<span class="status">Ya son amigos</span>{% else %}<form method="post" action="{{ url_for('amistad.enviarSolicitud', destinatario_id=r.id) }}"><button class="button" type="submit">Enviar solicitud</button></form>{% endif %}</div>{% endfor %}</div>{% elif q %}<div class="empty"><h3>No encontramos coincidencias</h3><p>Probá con otro nombre o apellido.</p></div>{% endif %}</section>{% endblock %}

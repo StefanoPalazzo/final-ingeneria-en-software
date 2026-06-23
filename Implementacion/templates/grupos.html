@@ -1,25 +1,6 @@
-{% extends "base.html" %}
-{% block contenido %}
-<div class="row">
-    <div class="col" style="max-width:300px">
-        <div class="card">
-            <h2>Crear grupo</h2>
-            <form method="POST" action="/grupos/crear">
-                <label>Nombre del grupo</label>
-                <input name="nombre" required>
-                <button class="btn" type="submit">Crear</button>
-            </form>
-        </div>
-    </div>
-    <div class="col">
-        <div class="card">
-            <h2>Mis grupos</h2>
-            {% for g in grupos %}
-            <p><strong>{{ g.nombre }}</strong> — Permiso: {{ g.permiso_visual }}</p>
-            {% else %}
-            <p>No pertenecés a ningún grupo aún.</p>
-            {% endfor %}
-        </div>
-    </div>
-</div>
-{% endblock %}
+{% extends "base.html" %}{% block titulo %}Grupos · UMBook{% endblock %}{% block contenido %}
+<div class="page-heading"><div><h1>Grupos de amigos</h1><p class="muted">Agrupá amigos para administrar permisos de forma simple.</p></div></div>
+<div class="management-grid"><aside class="panel management-sidebar"><div class="panel-header"><h2>Crear grupo</h2></div><div class="panel-body"><form method="post" action="{{ url_for('grupos.crearGrupo') }}"><div class="field"><label for="nombre">Nombre del grupo</label><input id="nombre" name="nombre" maxlength="80" required></div><div class="field"><label for="descripcion">Descripción</label><textarea id="descripcion" name="descripcion" rows="2" maxlength="300"></textarea></div><div class="field"><label>Miembros <span class="muted">(máx. 255)</span></label><div class="checkbox-list">{% for amigo in amigos %}<label class="checkbox-row"><input type="checkbox" name="miembros" value="{{ amigo.id }}">{{ amigo.nombre }} {{ amigo.apellido }}</label>{% else %}<p class="muted small">Primero agregá amigos.</p>{% endfor %}</div></div><div class="field"><label>Privacidad</label><select name="permiso_visual"><option value="privado">Privado</option><option value="publico">Público</option></select></div><div class="field"><label>Comentarios</label><select name="permiso_comentario"><option value="privado">Sólo miembros</option><option value="publico">Todos</option></select></div><button class="button full" type="submit">Crear grupo</button></form></div></aside>
+<main class="group-list">{% for grupo in grupos %}<section class="panel group-card"><div class="group-head"><div><h2>{{ grupo.nombre }}</h2><p class="muted">{{ grupo.descripcion or 'Sin descripción' }}</p><p class="small muted">{{ grupo.cantidad_miembros }} miembros · {{ grupo.permiso_visual }}</p></div>{% if grupo.propietario_id == session.usuario_id %}<div class="inline"><button class="button secondary compact" type="button" onclick="document.getElementById('editar-{{ grupo.id }}').toggleAttribute('hidden')">Editar</button><form method="post" action="{{ url_for('grupos.eliminarGrupo', grupo_id=grupo.id) }}" data-confirm="¿Eliminar este grupo?"><button class="button danger compact">Eliminar</button></form></div>{% endif %}</div>
+<div class="member-list">{% for miembro in grupo.miembros %}<span class="member"><span class="avatar small">{{ miembro.nombre[0] }}{{ miembro.apellido[0] }}</span>{{ miembro.nombre }} {{ miembro.apellido }}{% if grupo.propietario_id == session.usuario_id and miembro.id != session.usuario_id %}<form method="post" action="{{ url_for('grupos.eliminarAmigo', grupo_id=grupo.id, usuario_id=miembro.id) }}"><button class="button ghost compact" aria-label="Quitar a {{ miembro.nombre }}">Quitar</button></form>{% endif %}</span>{% endfor %}</div>
+{% if grupo.propietario_id == session.usuario_id %}<div id="editar-{{ grupo.id }}" hidden><hr class="divider"><form method="post" action="{{ url_for('grupos.gestionarGrupo', grupo_id=grupo.id) }}"><div class="inline mobile-stack"><input name="nombre" value="{{ grupo.nombre }}" required><input name="descripcion" value="{{ grupo.descripcion }}" placeholder="Descripción"><select name="permiso_visual"><option value="privado" {{ 'selected' if grupo.permiso_visual == 'privado' }}>Privado</option><option value="publico" {{ 'selected' if grupo.permiso_visual == 'publico' }}>Público</option></select><input type="hidden" name="permiso_comentario" value="{{ grupo.permiso_comentario }}"><button class="button">Guardar</button></div></form><form class="inline" style="margin-top:12px" method="post" action="{{ url_for('grupos.agregarAmigo', grupo_id=grupo.id) }}"><select name="usuario_id" required><option value="">Agregar un amigo…</option>{% for amigo in amigos %}<option value="{{ amigo.id }}">{{ amigo.nombre }} {{ amigo.apellido }}</option>{% endfor %}</select><button class="button secondary">Agregar</button></form></div>{% endif %}</section>{% else %}<section class="panel empty"><h2>Todavía no hay grupos</h2><p>Creá uno y asigná amigos desde el formulario.</p></section>{% endfor %}</main></div>{% endblock %}

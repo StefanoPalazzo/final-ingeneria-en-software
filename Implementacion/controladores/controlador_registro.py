@@ -1,35 +1,46 @@
-from flask import Blueprint, render_template, request, redirect, url_for, session, flash
+import re
+
+from flask import Blueprint, flash, redirect, render_template, request, session, url_for
+
 
 controlador_registro = Blueprint("registro", __name__)
+
+
+def _requiereSesion():
+    return "usuario_id" in session
 
 
 @controlador_registro.route("/registro", methods=["GET", "POST"])
 def registro():
     from app import servicio_usuarios
     if request.method == "POST":
-        nombre = request.form["nombre"].strip()
-        apellido = request.form["apellido"].strip()
-        email = request.form["email"].strip()
-        usuario = request.form["usuario"].strip()
-        contraseña = request.form["contraseña"]
-
-        if not all([nombre, apellido, email, usuario, contraseña]):
+        datos = {
+            "nombre": request.form.get("nombre", "").strip(),
+            "apellido": request.form.get("apellido", "").strip(),
+            "email": request.form.get("email", "").strip(),
+            "usuario": request.form.get("usuario", "").strip(),
+            "contraseña": request.form.get("contraseña", ""),
+        }
+        confirmacion = request.form.get("confirmar_contraseña", datos["contraseña"])
+        if not all(datos.values()):
             flash("Todos los campos son obligatorios.", "error")
-            return render_template("registro.html")
-
-        import re
-        if not re.search(r"[A-Z]", contraseña) or not re.search(r"\d", contraseña):
-            flash("La contraseña debe tener al menos una mayúscula y un número.", "error")
-            return render_template("registro.html")
-
-        nuevo = servicio_usuarios.registrar(nombre, apellido, email, usuario, contraseña)
+            return render_template("registro.html", datos=datos)
+        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", datos["email"]):
+            flash("Ingresá una dirección de email válida.", "error")
+            return render_template("registro.html", datos=datos)
+        if len(datos["contraseña"]) < 6 or not re.search(r"[A-Z]", datos["contraseña"]) \
+                or not re.search(r"\d", datos["contraseña"]):
+            flash("La contraseña debe tener 6 caracteres, una mayúscula y un número.", "error")
+            return render_template("registro.html", datos=datos)
+        if datos["contraseña"] != confirmacion:
+            flash("Las contraseñas no coinciden.", "error")
+            return render_template("registro.html", datos=datos)
+        nuevo = servicio_usuarios.registrar(**datos)
         if nuevo is None:
             flash("El email o nombre de usuario ya está registrado.", "error")
-            return render_template("registro.html")
-
+            return render_template("registro.html", datos=datos)
         flash("Usuario registrado correctamente. Iniciá sesión.", "success")
         return redirect(url_for("registro.login"))
-
     return render_template("registro.html")
 
 
@@ -37,19 +48,21 @@ def registro():
 def login():
     from app import servicio_usuarios
     if request.method == "POST":
-        usuario = request.form["usuario"].strip()
-        contraseña = request.form["contraseña"]
+        usuario = request.form.get("usuario", "").strip()
+        contraseña = request.form.get("contraseña", "")
         user = servicio_usuarios.iniciarSesion(usuario, contraseña)
         if user:
+            session.clear()
             session["usuario_id"] = user["id"]
             session["usuario"] = user["usuario"]
+            session["es_admin"] = bool(user.get("es_admin"))
+            session.permanent = True
             return redirect(url_for("registro.home"))
-        flash("Credenciales inválidas.", "error")
-
+        flash("Credenciales inválidas o cuenta temporalmente deshabilitada.", "error")
     return render_template("login.html")
 
 
-@controlador_registro.route("/logout")
+@controlador_registro.route("/logout", methods=["POST"])
 def logout():
     session.clear()
     return redirect(url_for("registro.login"))
@@ -57,40 +70,157 @@ def logout():
 
 @controlador_registro.route("/")
 def home():
-    if "usuario_id" not in session:
+    if not _requiereSesion():
         return redirect(url_for("registro.login"))
-    from app import servicio_usuarios, servicio_amistades, db
+    from app import db, servicio_amistades, servicio_usuarios
     uid = session["usuario_id"]
+    servicio_usuarios.avisarCumpleaños()
     user = servicio_usuarios.obtenerPorId(uid)
     amigos = servicio_amistades.obtenerAmigos(uid)
     solicitudes = servicio_amistades.obtenerSolicitudesPendientes(uid)
-    publicaciones = db.consultar(
-        "SELECT pm.contenido, pm.fecha, u.nombre, u.usuario "
-        "FROM publicaciones_muro pm "
-        "JOIN muros m ON m.id = pm.muro_id "
-        "JOIN usuarios u ON u.id = pm.autor_id "
-        "WHERE m.usuario_id IN ("
-        "  SELECT usuario2_id FROM amistades WHERE usuario1_id=?"
-        "  UNION SELECT ?"
-        ") ORDER BY pm.fecha DESC LIMIT 30",
-        (uid, uid),
+    publicaciones = servicio_usuarios.obtenerFeed(uid)
+    notificaciones = db.consultar(
+        "SELECT * FROM notificaciones WHERE usuario_id=? ORDER BY fecha DESC LIMIT 6", (uid,)
     )
-    return render_template("home.html", user=user, amigos=amigos,
-                           solicitudes=solicitudes, publicaciones=publicaciones)
+    no_leidas = db.consultar_uno(
+        "SELECT COUNT(*) AS total FROM notificaciones WHERE usuario_id=? AND leida=0", (uid,)
+    )["total"]
+    cumpleanos = servicio_usuarios.obtenerCumpleanosProximos(uid)
+    sugerencias = servicio_usuarios.obtenerSugerencias(uid)
+    return render_template(
+        "home.html", user=user, amigos=amigos, solicitudes=solicitudes,
+        publicaciones=publicaciones, notificaciones=notificaciones,
+        no_leidas=no_leidas, cumpleanos=cumpleanos, sugerencias=sugerencias,
+    )
 
 
 @controlador_registro.route("/publicar", methods=["POST"])
 def publicar():
-    if "usuario_id" not in session:
+    if not _requiereSesion():
+        return redirect(url_for("registro.login"))
+    from app import servicio_usuarios
+    uid = session["usuario_id"]
+    propietario_id = request.form.get("propietario_id", type=int) or uid
+    contenido = request.form.get("contenido", "").strip()
+    if not contenido:
+        flash("Escribí algo antes de publicar.", "error")
+    elif len(contenido) > 1000:
+        flash("La publicación no puede superar 1000 caracteres.", "error")
+    else:
+        publicacion = servicio_usuarios.publicarEnMuro(uid, propietario_id, contenido)
+        flash("Comentario publicado." if publicacion else "No tenés permiso para escribir en ese muro.",
+              "success" if publicacion else "error")
+    volver = request.form.get("volver")
+    return redirect(volver or url_for("registro.home"))
+
+
+@controlador_registro.route("/perfil", methods=["GET", "POST"])
+def actualizarPerfil():
+    if not _requiereSesion():
+        return redirect(url_for("registro.login"))
+    from app import servicio_grupos, servicio_usuarios
+    uid = session["usuario_id"]
+    if request.method == "POST":
+        ok = servicio_usuarios.actualizarPerfil(
+            uid,
+            nombre=request.form.get("nombre", "").strip(),
+            apellido=request.form.get("apellido", "").strip(),
+            email=request.form.get("email", "").strip(),
+            descripcion=request.form.get("descripcion", "").strip()[:240],
+            privacidad_perfil=request.form.get("privacidad_perfil", "publico"),
+            fecha_nacimiento=request.form.get("fecha_nacimiento") or None,
+        )
+        flash("Perfil actualizado." if ok else "No se pudo actualizar el perfil.",
+              "success" if ok else "error")
+        return redirect(url_for("registro.actualizarPerfil"))
+    return render_template(
+        "perfil.html", user=servicio_usuarios.obtenerPorId(uid),
+        muro=servicio_usuarios.obtenerMuro(uid, uid),
+        grupos=servicio_grupos.obtenerGruposPropios(uid),
+    )
+
+
+@controlador_registro.route("/usuarios/<int:usuario_id>")
+def verPerfil(usuario_id: int):
+    if not _requiereSesion():
+        return redirect(url_for("registro.login"))
+    from app import servicio_album, servicio_amistades, servicio_usuarios
+    visitante_id = session["usuario_id"]
+    user = servicio_usuarios.obtenerPorId(usuario_id)
+    muro = servicio_usuarios.obtenerMuro(usuario_id, visitante_id)
+    if not user or not muro:
+        flash("El perfil no existe o es privado.", "error")
+        return redirect(url_for("registro.home"))
+    es_amigo = any(a["id"] == usuario_id for a in servicio_amistades.obtenerAmigos(visitante_id))
+    return render_template(
+        "perfil_publico.html", user=user, muro=muro, es_amigo=es_amigo,
+        albumes=servicio_album.obtenerAlbumesVisibles(usuario_id, visitante_id),
+    )
+
+
+@controlador_registro.route("/perfil/muro/permisos", methods=["POST"])
+def definirPermisosMuro():
+    if not _requiereSesion():
+        return redirect(url_for("registro.login"))
+    from app import servicio_usuarios
+    grupos = [int(valor) for valor in request.form.getlist("grupos") if valor.isdigit()]
+    ok = servicio_usuarios.definirPermisosMuro(
+        session["usuario_id"], request.form.get("permiso", "publico"), grupos
+    )
+    flash("Permisos del muro actualizados." if ok else "No se pudieron actualizar los permisos.",
+          "success" if ok else "error")
+    return redirect(url_for("registro.actualizarPerfil"))
+
+
+@controlador_registro.route("/muro/comentarios/<int:publicacion_id>/editar", methods=["POST"])
+def modificarComentarioMuro(publicacion_id: int):
+    if not _requiereSesion():
+        return redirect(url_for("registro.login"))
+    from app import servicio_usuarios
+    ok = servicio_usuarios.modificarPublicacion(
+        publicacion_id, session["usuario_id"], request.form.get("contenido", "").strip()
+    )
+    flash("Comentario actualizado." if ok else "No se pudo actualizar el comentario.",
+          "success" if ok else "error")
+    return redirect(request.form.get("volver") or url_for("registro.home"))
+
+
+@controlador_registro.route("/muro/comentarios/<int:publicacion_id>/eliminar", methods=["POST"])
+def eliminarComentarioMuro(publicacion_id: int):
+    if not _requiereSesion():
+        return redirect(url_for("registro.login"))
+    from app import servicio_usuarios
+    ok = servicio_usuarios.eliminarPublicacion(publicacion_id, session["usuario_id"])
+    flash("Comentario eliminado." if ok else "No tenés permiso para eliminarlo.",
+          "success" if ok else "error")
+    return redirect(request.form.get("volver") or url_for("registro.home"))
+
+
+@controlador_registro.route("/perfil/cumpleanos", methods=["POST"])
+def configurarCumple():
+    if not _requiereSesion():
+        return redirect(url_for("registro.login"))
+    from app import servicio_usuarios
+    try:
+        dias = int(request.form.get("dias_recordatorio_cumple", 0))
+    except ValueError:
+        dias = -1
+    ok = servicio_usuarios.configurarCumple(
+        session["usuario_id"], request.form.get("fecha_nacimiento", ""), dias
+    )
+    flash("Recordatorio configurado." if ok else "Elegí entre 0 y 30 días.",
+          "success" if ok else "error")
+    return redirect(url_for("registro.actualizarPerfil"))
+
+
+@controlador_registro.route("/notificaciones")
+def listarNotificaciones():
+    if not _requiereSesion():
         return redirect(url_for("registro.login"))
     from app import db
     uid = session["usuario_id"]
-    contenido = request.form.get("contenido", "").strip()
-    if contenido:
-        muro = db.consultar_uno("SELECT id FROM muros WHERE usuario_id=?", (uid,))
-        if muro:
-            db.ejecutar(
-                "INSERT INTO publicaciones_muro (contenido,muro_id,autor_id) VALUES (?,?,?)",
-                (contenido, muro["id"], uid),
-            )
-    return redirect(url_for("registro.home"))
+    notificaciones = db.consultar(
+        "SELECT * FROM notificaciones WHERE usuario_id=? ORDER BY fecha DESC", (uid,)
+    )
+    db.ejecutar("UPDATE notificaciones SET leida=1 WHERE usuario_id=?", (uid,))
+    return render_template("notificaciones.html", notificaciones=notificaciones)

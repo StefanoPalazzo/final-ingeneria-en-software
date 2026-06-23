@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block titulo %}{{ user.nombre }} {{ user.apellido }} · UMBook{% endblock %}
+{% block contenido %}
+<div class="public-profile-head panel">
+  <div class="avatar profile-avatar">{{ user.nombre[0] }}{{ user.apellido[0] }}</div>
+  <div style="flex:1"><h1>{{ user.nombre }} {{ user.apellido }}</h1><p class="muted">@{{ user.usuario }}</p>{% if user.descripcion %}<p>{{ user.descripcion }}</p>{% endif %}</div>
+  <div class="inline">{% if es_amigo %}<span class="status">Son amigos</span><form method="post" action="{{ url_for('amistad.eliminarAmistad', amigo_id=user.id) }}" data-confirm="¿Eliminar a {{ user.nombre }} de tus amigos?"><button class="button danger">Eliminar amistad</button></form>{% elif user.id != session.usuario_id %}<form method="post" action="{{ url_for('amistad.enviarSolicitud', destinatario_id=user.id) }}"><button class="button">Enviar solicitud</button></form>{% endif %}</div>
+</div>
+<div class="public-profile-grid">
+  <main>
+    <section class="panel">
+      <div class="panel-header"><h2>Muro de {{ user.nombre }}</h2></div>
+      <div class="panel-body">
+        {% if muro.puede_comentar %}<form method="post" action="{{ url_for('registro.publicar') }}"><input type="hidden" name="propietario_id" value="{{ user.id }}"><input type="hidden" name="volver" value="{{ request.path }}"><div class="field"><label for="comentario-muro">Dejá un comentario</label><textarea id="comentario-muro" name="contenido" rows="3" maxlength="1000" required></textarea></div><button class="button">Publicar comentario</button></form><hr class="divider">{% endif %}
+        <div class="stack">{% for publicacion in muro.publicaciones %}<article class="wall-comment"><header class="post-head"><span class="avatar small">{{ publicacion.nombre[0] }}{{ publicacion.apellido[0] }}</span><div style="flex:1"><strong>{{ publicacion.nombre }} {{ publicacion.apellido }}</strong><div class="muted small">@{{ publicacion.usuario }} · {{ publicacion.fecha }}</div></div>{% if not publicacion.eliminado and (publicacion.autor_id == session.usuario_id or user.id == session.usuario_id) %}<form method="post" action="{{ url_for('registro.eliminarComentarioMuro', publicacion_id=publicacion.id) }}"><input type="hidden" name="volver" value="{{ request.path }}"><button class="button ghost compact">Eliminar</button></form>{% endif %}</header>{% if publicacion.eliminado %}<p class="removed-comment">Comentario eliminado: {{ publicacion.motivo_eliminacion }}</p>{% else %}<p>{{ publicacion.contenido }}</p>{% if publicacion.autor_id == session.usuario_id %}<details class="edit-details"><summary>Modificar comentario</summary><form class="inline" method="post" action="{{ url_for('registro.modificarComentarioMuro', publicacion_id=publicacion.id) }}"><input type="hidden" name="volver" value="{{ request.path }}"><input name="contenido" value="{{ publicacion.contenido }}" maxlength="1000" required><button class="button compact">Guardar</button></form></details>{% endif %}{% endif %}</article>{% else %}<div class="empty"><p>Todavía no hay comentarios en este muro.</p></div>{% endfor %}</div>
+      </div>
+    </section>
+  </main>
+  <aside class="panel">
+    <div class="panel-header"><h2>Álbumes visibles</h2></div>
+    <div class="album-list">{% for album in albumes %}<a class="album-list-item" href="{{ url_for('album.verAlbum', album_id=album.id) }}">{% if album.portada %}<img class="album-thumb" src="{{ album.portada }}" alt="">{% else %}<span class="album-thumb"></span>{% endif %}<span><strong>{{ album.nombre }}</strong><span class="muted small" style="display:block">{{ album.cantidad_fotos }} fotos</span></span></a>{% else %}<div class="empty"><p>No compartió álbumes con vos.</p></div>{% endfor %}</div>
+  </aside>
+</div>
+{% endblock %}

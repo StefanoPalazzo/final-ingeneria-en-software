@@ -6,3 +6,10 @@ __pycache__/
 venv/
 .venv/
 Implementacion/venv/
+
+# local QA artifacts
+tmp/
+final-ingeneria-en-software/
+.coverage
+.coverage.*
+htmlcov/

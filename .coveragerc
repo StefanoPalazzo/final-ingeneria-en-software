@@ -1,0 +1,9 @@
+[run]
+source = Implementacion/servicios
+omit =
+    Implementacion/tests/*
+
+[report]
+fail_under = 80
+skip_empty = True
+show_missing = True

@@ -1,39 +1,85 @@
 {% extends "base.html" %}
+{% block titulo %}Álbumes · UMBook{% endblock %}
 {% block contenido %}
-<div class="row">
-    <div class="col" style="max-width:300px">
-        <div class="card">
-            <h2>Crear álbum</h2>
-            <form method="POST" action="/albumes/crear">
-                <label>Nombre</label>
-                <input name="nombre" required>
-                <label>Permiso visual</label>
-                <select name="permiso_visual">
-                    <option value="publico">Público</option>
-                    <option value="privado">Privado</option>
-                </select>
-                <label>Permiso comentarios</label>
-                <select name="permiso_comentario">
-                    <option value="publico">Público</option>
-                    <option value="privado">Privado</option>
-                </select>
-                <button class="btn" type="submit">Crear</button>
-            </form>
+<div class="page-heading">
+  <div>
+    <h1>{{ 'Álbumes de ' ~ seleccionado.nombre if solo_lectura and seleccionado else 'Álbumes' }}</h1>
+    <p class="muted">Fotos, comentarios y permisos definidos por grupos de amigos.</p>
+  </div>
+</div>
+<div class="management-grid">
+  <aside class="stack management-sidebar">
+    {% if not solo_lectura %}
+    <section class="panel">
+      <div class="panel-header"><h2>Crear álbum</h2></div>
+      <div class="panel-body">
+        <form method="post" action="{{ url_for('album.crearAlbum') }}">
+          <div class="field"><label for="nombre">Nombre del álbum</label><input id="nombre" name="nombre" maxlength="80" required></div>
+          <div class="field"><label for="descripcion">Descripción</label><textarea id="descripcion" name="descripcion" rows="2" maxlength="300"></textarea></div>
+          <div class="field"><label for="permiso_visual">Quién puede verlo</label><select id="permiso_visual" name="permiso_visual"><option value="publico">Todos</option><option value="grupos">Grupos seleccionados</option><option value="privado">Sólo yo</option></select></div>
+          <div class="field"><label>Grupos con visualización</label><div class="checkbox-list">{% for grupo in grupos %}<label class="checkbox-row"><input type="checkbox" name="grupos_visual" value="{{ grupo.id }}">{{ grupo.nombre }}</label>{% else %}<p class="muted small">Creá grupos para asignar permisos específicos.</p>{% endfor %}</div></div>
+          <div class="field"><label for="permiso_comentario">Quién puede comentar</label><select id="permiso_comentario" name="permiso_comentario"><option value="publico">Todos</option><option value="grupos">Grupos seleccionados</option><option value="privado">Sólo yo</option></select></div>
+          <div class="field"><label>Grupos que pueden comentar</label><div class="checkbox-list">{% for grupo in grupos %}<label class="checkbox-row"><input type="checkbox" name="grupos_comentario" value="{{ grupo.id }}">{{ grupo.nombre }}</label>{% else %}<p class="muted small">No hay grupos disponibles.</p>{% endfor %}</div></div>
+          <button class="button full" type="submit">Crear álbum</button>
+        </form>
+      </div>
+    </section>
+    {% endif %}
+    <section class="panel">
+      <div class="panel-header"><h2>{{ 'Álbumes visibles' if solo_lectura else 'Mis álbumes' }}</h2></div>
+      <div class="album-list">
+        {% for album in albumes %}
+        <a class="album-list-item {{ 'active' if seleccionado and seleccionado.id == album.id }}" href="{{ url_for('album.verAlbum', album_id=album.id) if solo_lectura else url_for('album.listarAlbumes', album_id=album.id) }}">
+          {% if album.portada %}<img class="album-thumb" src="{{ album.portada }}" alt="">{% else %}<span class="album-thumb"></span>{% endif %}
+          <span><strong>{{ album.nombre }}</strong><span class="muted small" style="display:block">{{ album.cantidad_fotos }} fotos · {{ album.permiso_visual }}</span></span>
+        </a>
+        {% else %}<div class="empty"><p>No hay álbumes visibles.</p></div>{% endfor %}
+      </div>
+    </section>
+  </aside>
+
+  <main>
+    {% if seleccionado %}
+    <section class="panel">
+      <div class="album-hero">
+        <div><h1>{{ seleccionado.nombre }}</h1><p class="muted">{{ seleccionado.descripcion or 'Sin descripción' }}</p><p class="small muted">Visualización: {{ seleccionado.permiso_visual }} · Comentarios: {{ seleccionado.permiso_comentario }}</p></div>
+        {% if not solo_lectura %}<div class="inline"><button class="button secondary" type="button" onclick="document.getElementById('editar-album').toggleAttribute('hidden')">Editar</button><form method="post" action="{{ url_for('album.eliminarAlbum', album_id=seleccionado.id) }}" data-confirm="¿Eliminar este álbum y todas sus fotos?"><button class="button danger" type="submit">Eliminar</button></form></div>{% endif %}
+      </div>
+
+      {% if not solo_lectura %}
+      <div id="editar-album" class="panel-body" hidden>
+        <form method="post" action="{{ url_for('album.gestionarAlbum', album_id=seleccionado.id) }}">
+          <div class="inline mobile-stack"><div class="field" style="flex:1"><label>Nombre</label><input name="nombre" value="{{ seleccionado.nombre }}" required></div><div class="field" style="flex:1"><label>Descripción</label><input name="descripcion" value="{{ seleccionado.descripcion }}"></div></div>
+          <div class="inline mobile-stack"><div class="field" style="flex:1"><label>Visualización</label><select name="permiso_visual"><option value="publico" {{ 'selected' if seleccionado.permiso_visual == 'publico' }}>Todos</option><option value="grupos" {{ 'selected' if seleccionado.permiso_visual == 'grupos' }}>Grupos</option><option value="privado" {{ 'selected' if seleccionado.permiso_visual == 'privado' }}>Sólo yo</option></select></div><div class="field" style="flex:1"><label>Comentarios</label><select name="permiso_comentario"><option value="publico" {{ 'selected' if seleccionado.permiso_comentario == 'publico' }}>Todos</option><option value="grupos" {{ 'selected' if seleccionado.permiso_comentario == 'grupos' }}>Grupos</option><option value="privado" {{ 'selected' if seleccionado.permiso_comentario == 'privado' }}>Sólo yo</option></select></div></div>
+          <div class="permission-columns"><div class="field"><label>Grupos que pueden ver</label><div class="checkbox-list">{% for grupo in grupos %}<label class="checkbox-row"><input type="checkbox" name="grupos_visual" value="{{ grupo.id }}" {{ 'checked' if grupo.id in seleccionado.grupos_visual }}>{{ grupo.nombre }}</label>{% endfor %}</div></div><div class="field"><label>Grupos que pueden comentar</label><div class="checkbox-list">{% for grupo in grupos %}<label class="checkbox-row"><input type="checkbox" name="grupos_comentario" value="{{ grupo.id }}" {{ 'checked' if grupo.id in seleccionado.grupos_comentario }}>{{ grupo.nombre }}</label>{% endfor %}</div></div></div>
+          <button class="button" type="submit">Guardar cambios</button>
+        </form>
+      </div>
+      {% endif %}
+
+      <div class="panel-body">
+        <div class="section-heading"><div><h2>Fotos del álbum</h2>{% if not solo_lectura %}<span class="muted small">JPG o PNG, hasta 20 MB por archivo</span>{% endif %}</div></div>
+        {% if not solo_lectura %}<form method="post" action="{{ url_for('album.agregarFoto', album_id=seleccionado.id) }}" enctype="multipart/form-data"><div class="inline mobile-stack"><input name="foto" type="file" accept="image/jpeg,image/png"><input name="url" type="url" placeholder="o pegá una URL de imagen"><button class="button" type="submit">Subir foto</button></div></form><hr class="divider">{% endif %}
+        <div class="photo-grid">
+          {% for foto in seleccionado.fotos %}
+          <article class="photo-card">
+            <img src="{{ foto.url }}" alt="{{ foto.titulo or 'Foto del álbum ' ~ seleccionado.nombre }}" loading="lazy">
+            {% if not solo_lectura %}<form class="photo-actions" method="post" action="{{ url_for('album.eliminarFoto', foto_id=foto.id) }}" data-confirm="¿Eliminar esta foto?"><input type="hidden" name="album_id" value="{{ seleccionado.id }}"><button class="button danger compact" type="submit" aria-label="Eliminar foto">Eliminar</button></form>{% endif %}
+            <div class="photo-meta">
+              {% if foto.titulo %}<h3>{{ foto.titulo }}</h3>{% endif %}{% if foto.descripcion %}<p class="muted small">{{ foto.descripcion }}</p>{% endif %}
+              <div class="comments">
+                {% for comentario in foto.comentarios %}
+                <div class="comment"><span class="avatar small">{{ comentario.nombre[0] }}{{ comentario.apellido[0] }}</span><div class="comment-body"><strong class="small">{{ comentario.nombre }} {{ comentario.apellido }}</strong>{% if comentario.eliminado %}<p class="removed-comment">Comentario eliminado: {{ comentario.motivo_eliminacion }}</p>{% else %}<p class="small">{{ comentario.contenido }}</p>{% if comentario.usuario_id == session.usuario_id %}<details class="edit-details"><summary>Modificar</summary><form class="inline" method="post" action="{{ url_for('album.modificarComentario', comentario_id=comentario.id) }}"><input type="hidden" name="album_id" value="{{ seleccionado.id }}"><input type="hidden" name="volver" value="{{ request.full_path }}"><input name="contenido" value="{{ comentario.contenido }}" maxlength="300" required><button class="button compact">Guardar</button></form></details>{% endif %}{% endif %}</div>{% if not comentario.eliminado and (comentario.usuario_id == session.usuario_id or seleccionado.usuario_id == session.usuario_id) %}<form method="post" action="{{ url_for('album.eliminarComentario', comentario_id=comentario.id) }}"><input type="hidden" name="album_id" value="{{ seleccionado.id }}"><button class="button ghost compact" aria-label="Eliminar comentario">Eliminar</button></form>{% endif %}</div>
+                {% endfor %}
+                {% if seleccionado.puede_comentar %}<form method="post" action="{{ url_for('album.comentarFoto', foto_id=foto.id) }}"><input type="hidden" name="album_id" value="{{ seleccionado.id }}"><input type="hidden" name="volver" value="{{ request.full_path }}"><div class="inline"><input name="contenido" maxlength="300" placeholder="Escribí un comentario" aria-label="Comentario" required><button class="button compact" type="submit">Publicar</button></div></form>{% endif %}
+              </div>
+            </div>
+          </article>
+          {% else %}<div class="empty" style="grid-column:1/-1"><h3>Este álbum está vacío</h3><p>{{ 'El propietario todavía no publicó fotos.' if solo_lectura else 'Subí la primera foto usando el formulario.' }}</p></div>{% endfor %}
         </div>
-    </div>
-    <div class="col">
-        {% for a in albumes %}
-        <div class="card">
-            <h2>{{ a.nombre }}</h2>
-            <p>Visual: {{ a.permiso_visual }} | Comentarios: {{ a.permiso_comentario }}</p>
-            <form method="POST" action="/albumes/{{ a.id }}/foto" style="display:flex;gap:8px;margin-top:8px">
-                <input name="url" placeholder="URL de la foto" style="flex:1">
-                <button class="btn" type="submit">Agregar foto</button>
-            </form>
-        </div>
-        {% else %}
-        <div class="card"><p>No tenés álbumes todavía.</p></div>
-        {% endfor %}
-    </div>
+      </div>
+    </section>
+    {% else %}<section class="panel empty"><h2>{{ 'No hay álbumes visibles' if solo_lectura else 'Creá tu primer álbum' }}</h2><p>{{ 'El usuario no compartió álbumes con vos.' if solo_lectura else 'Después podrás subir fotos y definir permisos.' }}</p></section>{% endif %}
+  </main>
 </div>
 {% endblock %}
