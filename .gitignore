@@ -13,3 +13,7 @@ final-ingeneria-en-software/
 .coverage
 .coverage.*
 htmlcov/
+# local agent artifacts
+.agents/
+.continue/
+skills-lock.json
