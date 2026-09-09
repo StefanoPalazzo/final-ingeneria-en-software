@@ -1,5 +1,6 @@
 __pycache__/
 *.py[cod]
+.DS_Store
 *.db
 *.sqlite3
 .env
@@ -13,6 +14,7 @@ final-ingeneria-en-software/
 .coverage
 .coverage.*
 htmlcov/
+graphify-out/
 # local agent artifacts
 .agents/
 .continue/
