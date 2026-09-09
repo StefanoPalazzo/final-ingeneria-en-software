@@ -1,4 +1,5 @@
 import os
+from io import BytesIO
 import tempfile
 import unittest
 from datetime import date, timedelta
@@ -87,6 +88,24 @@ class UMBookTestCase(unittest.TestCase):
         solicitud = db.consultar_uno("SELECT * FROM solicitudes_amistad")
         self.assertTrue(servicio_amistades.responderSolicitudPorToken(solicitud["token"], True))
         self.assertFalse(servicio_amistades.responderSolicitudPorToken(solicitud["token"], True))
+
+    def test_subir_foto_ajena_no_deja_archivo_local(self):
+        album = servicio_album.crearAlbum("Solo Ana", self.ana["id"])
+        with tempfile.TemporaryDirectory() as directorio:
+            anterior = app.config["UPLOAD_FOLDER"]
+            app.config["UPLOAD_FOLDER"] = directorio
+            try:
+                self.iniciar_sesion("bruno", "Clave2")
+                respuesta = self.cliente.post(
+                    f"/albumes/{album['id']}/foto",
+                    data={"foto": (BytesIO(b"imagen de prueba"), "intento.png")},
+                    content_type="multipart/form-data", follow_redirects=True,
+                )
+            finally:
+                app.config["UPLOAD_FOLDER"] = anterior
+            self.assertIn("No tenés permiso".encode(), respuesta.data)
+            self.assertEqual(list(Path(directorio).iterdir()), [])
+        self.assertEqual(db.consultar_uno("SELECT COUNT(*) AS total FROM fotos")["total"], 0)
 
     def test_album_impide_edicion_ajena_y_modera_ofensas(self):
         album = servicio_album.crearAlbum("Viaje", self.ana["id"])
@@ -253,6 +272,111 @@ class UMBookTestCase(unittest.TestCase):
             with self.subTest(ruta=ruta):
                 respuesta = self.cliente.get(ruta)
                 self.assertEqual(respuesta.status_code, 200)
+
+
+    def test_admin_muestra_comentarios_recientes(self):
+        self._hacer_amigos(self.ana, self.bruno)
+        db.ejecutar("UPDATE usuarios SET es_admin=1 WHERE id=?", (self.ana["id"],))
+        publicacion = servicio_usuarios.publicarEnMuro(
+            self.bruno["id"], self.ana["id"], "Comentario reciente de muro"
+        )
+        album = servicio_album.crearAlbum("Moderable", self.ana["id"])
+        foto = servicio_album.agregarFoto(
+            album["id"], "https://example.com/foto.jpg", self.ana["id"]
+        )
+        comentario = servicio_album.agregarComentario(
+            foto["id"], "Comentario reciente de álbum", self.bruno["id"]
+        )
+        self.assertIsNotNone(publicacion)
+        self.assertIsNotNone(comentario)
+
+        self.iniciar_sesion()
+        respuesta = self.cliente.get("/admin")
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertIn("Comentario reciente de muro".encode(), respuesta.data)
+        self.assertIn("Comentario reciente de álbum".encode(), respuesta.data)
+
+    def test_admin_modera_comentario_y_rechaza_motivo_invalido(self):
+        db.ejecutar("UPDATE usuarios SET es_admin=1 WHERE id=?", (self.ana["id"],))
+        self._hacer_amigos(self.ana, self.bruno)
+        album = servicio_album.crearAlbum("Moderable", self.ana["id"])
+        foto = servicio_album.agregarFoto(
+            album["id"], "https://example.com/foto.jpg", self.ana["id"]
+        )
+        comentario = servicio_album.agregarComentario(
+            foto["id"], "Comentario original", self.bruno["id"]
+        )
+        publicacion = servicio_usuarios.publicarEnMuro(
+            self.bruno["id"], self.ana["id"], "Comentario original de muro"
+        )
+        self.assertIsNotNone(publicacion)
+        self.iniciar_sesion()
+
+        respuesta = self.cliente.post(
+            f"/admin/comentarios/{comentario['id']}/eliminar",
+            data={"motivo": "corto"},
+            follow_redirects=True,
+        )
+        sin_modificar = db.consultar_uno(
+            "SELECT contenido,eliminado,motivo_eliminacion FROM comentarios WHERE id=?",
+            (comentario["id"],),
+        )
+        self.assertIn("al menos 6 caracteres".encode(), respuesta.data)
+        self.assertEqual(sin_modificar["eliminado"], 0)
+        self.assertIsNone(sin_modificar["motivo_eliminacion"])
+
+        motivo = "Contenido inapropiado"
+        respuesta = self.cliente.post(
+            f"/admin/comentarios/{comentario['id']}/eliminar",
+            data={"motivo": motivo},
+            follow_redirects=True,
+        )
+        moderado = db.consultar_uno(
+            "SELECT contenido,eliminado,motivo_eliminacion FROM comentarios WHERE id=?",
+            (comentario["id"],),
+        )
+        self.assertIn("Comentario eliminado por el administrador".encode(), respuesta.data)
+        self.assertEqual(moderado["contenido"], "Comentario original")
+        self.assertEqual(moderado["eliminado"], 1)
+        self.assertEqual(moderado["motivo_eliminacion"], motivo)
+
+        album_renderizado = self.cliente.get(f"/albumes?album_id={album['id']}")
+        self.assertIn(f"Comentario eliminado: {motivo}".encode(), album_renderizado.data)
+
+        respuesta = self.cliente.post(
+            f"/admin/muro/{publicacion['id']}/eliminar",
+            data={"motivo": "corto"},
+            follow_redirects=True,
+        )
+        muro_sin_modificar = db.consultar_uno(
+            "SELECT contenido,eliminado,motivo_eliminacion "
+            "FROM publicaciones_muro WHERE id=?",
+            (publicacion["id"],),
+        )
+        self.assertIn("al menos 6 caracteres".encode(), respuesta.data)
+        self.assertEqual(muro_sin_modificar["eliminado"], 0)
+        self.assertIsNone(muro_sin_modificar["motivo_eliminacion"])
+
+        motivo_muro = "Motivo"
+        self.cliente.post(
+            f"/admin/muro/{publicacion['id']}/eliminar",
+            data={"motivo": motivo_muro},
+            follow_redirects=True,
+        )
+        muro_moderado = db.consultar_uno(
+            "SELECT contenido,eliminado,motivo_eliminacion "
+            "FROM publicaciones_muro WHERE id=?",
+            (publicacion["id"],),
+        )
+        self.assertEqual(muro_moderado["contenido"], "Comentario original de muro")
+        self.assertEqual(muro_moderado["eliminado"], 1)
+        self.assertEqual(muro_moderado["motivo_eliminacion"], motivo_muro)
+
+        muro_renderizado = self.cliente.get("/")
+        self.assertIn(
+            f"Comentario eliminado: {motivo_muro}".encode(), muro_renderizado.data
+        )
 
     def _hacer_amigos(self, usuario_a, usuario_b):
         servicio_amistades.enviarSolicitud(usuario_a["id"], usuario_b["id"])

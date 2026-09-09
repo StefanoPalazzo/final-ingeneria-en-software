@@ -19,5 +19,5 @@ class Administrador:
     def deshabilitarUsuario(self, usuario: Usuario):
         usuario.activo = False
 
-    def eliminarComentarios(self, comentario: Comentario):
+    def eliminarComentario(self, comentario: Comentario):
         comentario.eliminar()
